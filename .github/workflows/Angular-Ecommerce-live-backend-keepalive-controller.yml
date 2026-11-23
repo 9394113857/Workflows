@@ -1,0 +1,243 @@
+
+name: 🚀 Angular Ecommerce ||| Live Backend Keep Alive Controller
+
+on:
+  workflow_dispatch:
+    inputs:
+      duration_minutes:
+        description: "How many minutes should all 6 backends stay active?"
+        required: true
+        type: number
+        default: 30
+
+permissions:
+  contents: read
+
+concurrency:
+  group: angular-ecommerce-live-backend-controller
+  cancel-in-progress: true
+
+jobs:
+  keep-alive:
+    name: Live 6 Backend Keep-Alive Controller
+    runs-on: ubuntu-latest
+    timeout-minutes: 365
+
+    steps:
+      - name: 🚀 Start Live Backend Controller
+        shell: bash
+        env:
+          DURATION_MINUTES: ${{ inputs.duration_minutes }}
+        run: |
+
+          set -uo pipefail
+
+          # ================================================
+          # SESSION CONFIGURATION
+          # ================================================
+
+          if ! [[ "$DURATION_MINUTES" =~ ^[0-9]+$ ]] ||
+             (( DURATION_MINUTES < 1 || DURATION_MINUTES > 360 )); then
+            echo "ERROR: Duration must be between 1 and 360 minutes."
+            exit 1
+          fi
+
+          INTERVAL=300
+          DURATION=$((DURATION_MINUTES * 60))
+          START=$(date +%s)
+          DEADLINE=$((START + DURATION))
+          ROUND=0
+
+          SERVICES=(
+            "AUTH"
+            "PRODUCT"
+            "CART / ORDER"
+            "ML EVENTS"
+            "ML RECOMMENDATIONS"
+            "ASSISTANT"
+          )
+
+          URLS=(
+            "https://backend-auth-service-ks6f.onrender.com"
+            "https://backend-product-service-ncl2.onrender.com"
+            "https://backend-cart-order-service-q6qh.onrender.com"
+            "https://backend-ml-events-service-ba9v.onrender.com"
+            "https://backend-ml-recommendation-service-huu6.onrender.com"
+            "https://assistant-service-g24j.onrender.com/"
+          )
+
+          SUCCESS=0
+          FAILED=0
+
+          echo "================================================"
+          echo "ANGULAR E-COMMERCE LIVE BACKEND CONTROLLER"
+          echo "================================================"
+
+          echo "ACTIVATED BY: ${{ github.actor }}"
+          echo "RUN ID: ${{ github.run_id }}"
+          echo "SESSION DURATION: $DURATION_MINUTES MINUTES"
+          echo "WAKE-UP INTERVAL: EVERY 5 MINUTES"
+          echo "AUTOMATIC SHUTDOWN: ENABLED"
+          echo "MANUAL CANCELLATION: ENABLED"
+
+          echo "STARTED AT IST:"
+          TZ=Asia/Kolkata date
+
+          echo ""
+          echo "SESSION COUNTDOWN STARTED."
+
+
+          # ================================================
+          # KEEP-ALIVE CONTROL LOOP
+          # ================================================
+
+          while true; do
+
+            NOW=$(date +%s)
+            REMAINING=$((DEADLINE - NOW))
+
+            if (( REMAINING <= 0 )); then
+              break
+            fi
+
+            ROUND=$((ROUND + 1))
+
+            echo ""
+            echo "================================================"
+            echo "BACKEND WAKE-UP ROUND: $ROUND"
+            echo "TIME IST: $(TZ=Asia/Kolkata date)"
+            echo "================================================"
+
+            PIDS=()
+
+            # ----------------------------------------------
+            # START ALL SIX BACKENDS SIMULTANEOUSLY
+            # ----------------------------------------------
+
+            for i in "${!URLS[@]}"; do
+
+              echo "STARTING ${SERVICES[$i]}..."
+
+              curl \
+                --fail \
+                --silent \
+                --show-error \
+                --location \
+                --max-time 240 \
+                "${URLS[$i]}" \
+                > /dev/null &
+
+              PIDS[$i]=$!
+
+            done
+
+
+            # ----------------------------------------------
+            # WAIT FOR BACKEND RESPONSES
+            # ----------------------------------------------
+
+            for i in "${!PIDS[@]}"; do
+
+              if wait "${PIDS[$i]}"; then
+
+                echo "${SERVICES[$i]}: ONLINE"
+                SUCCESS=$((SUCCESS + 1))
+
+              else
+
+                echo "${SERVICES[$i]}: FAILED"
+                FAILED=$((FAILED + 1))
+
+              fi
+
+            done
+
+
+            # ----------------------------------------------
+            # CALCULATE NEXT WAKE-UP
+            # ----------------------------------------------
+
+            ROUND_START=$(date +%s)
+            NEXT_WAKEUP=$((ROUND_START + INTERVAL))
+
+            echo ""
+            echo "ROUND $ROUND COMPLETED"
+            echo "NEXT WAKE-UP: APPROXIMATELY 5 MINUTES"
+
+
+            # ==============================================
+            # LIVE COUNTDOWN
+            # ==============================================
+
+            while true; do
+
+              NOW=$(date +%s)
+
+              SESSION_LEFT=$((DEADLINE - NOW))
+              NEXT_LEFT=$((NEXT_WAKEUP - NOW))
+
+              if (( SESSION_LEFT <= 0 )); then
+                break 2
+              fi
+
+              if (( NEXT_LEFT <= 0 )); then
+                break
+              fi
+
+              if (( SESSION_LEFT < NEXT_LEFT )); then
+                WAIT_TIME=$SESSION_LEFT
+              else
+                WAIT_TIME=$NEXT_LEFT
+              fi
+
+              if (( WAIT_TIME > 30 )); then
+                WAIT_TIME=30
+              fi
+
+              MINUTES=$((SESSION_LEFT / 60))
+              SECONDS_LEFT=$((SESSION_LEFT % 60))
+
+              NEXT_MINUTES=$((NEXT_LEFT / 60))
+              NEXT_SECONDS=$((NEXT_LEFT % 60))
+
+              echo ""
+              echo "-----------------------------------------------"
+              printf "SESSION REMAINING: %02d:%02d\n" \
+                "$MINUTES" "$SECONDS_LEFT"
+
+              printf "NEXT BACKEND WAKE-UP: %02d:%02d\n" \
+                "$NEXT_MINUTES" "$NEXT_SECONDS"
+
+              echo "SESSION STATUS: ACTIVE"
+              echo "-----------------------------------------------"
+
+              sleep "$WAIT_TIME"
+
+            done
+
+          done
+
+
+          # ================================================
+          # AUTOMATIC SHUTDOWN
+          # ================================================
+
+          echo ""
+          echo "================================================"
+          echo "AUTOMATIC BACKEND KEEP-ALIVE SHUTDOWN"
+          echo "================================================"
+
+          echo "SESSION STATUS: STOPPED"
+          echo "SHUTDOWN REASON: TIME LIMIT REACHED"
+
+          echo "TOTAL WAKE-UP ROUNDS: $ROUND"
+          echo "SUCCESSFUL REQUESTS: $SUCCESS"
+          echo "FAILED REQUESTS: $FAILED"
+
+          echo "FINISHED AT IST:"
+          TZ=Asia/Kolkata date
+
+          echo ""
+          echo "ALL KEEP-ALIVE OPERATIONS HAVE ENDED."
+          echo "NO MORE AUTOMATIC REQUESTS WILL BE SENT."
+          echo "================================================"
