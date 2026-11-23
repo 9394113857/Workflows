@@ -1,11 +1,11 @@
 
-name: 🚀 Angular Ecommerce ||| LIVE Backend Monitoring Console ||| 6 Services ||| Auto Shutdown
+name: 🚀 Angular Ecommerce ||| Live Backend Keep Alive Controller
 
 on:
   workflow_dispatch:
     inputs:
       duration_minutes:
-        description: "⏱️ Backend keep-alive duration (1-360 minutes)"
+        description: "How many minutes should all 6 backends stay active?"
         required: true
         type: number
         default: 30
@@ -18,119 +18,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-
   keep-alive:
-
-    name: 🚀 Live 6 Backend Monitoring Dashboard
-
+    name: Live 6 Backend Keep-Alive Controller
     runs-on: ubuntu-latest
-
-    timeout-minutes: 360
+    timeout-minutes: 365
 
     steps:
-
-      - name: 🚀 Angular Ecommerce - Live Backend Control Center
-
+      - name: 🚀 Start Live Backend Controller
         shell: bash
-
         env:
           DURATION_MINUTES: ${{ inputs.duration_minutes }}
-
         run: |
 
           set -uo pipefail
 
-          # ==================================================
-          # COLOR CONFIGURATION
-          # ==================================================
-
-          RESET='\033[0m'
-          BOLD='\033[1m'
-          DIM='\033[2m'
-
-          RED='\033[1;31m'
-          GREEN='\033[1;32m'
-          YELLOW='\033[1;33m'
-          BLUE='\033[1;34m'
-          CYAN='\033[1;36m'
-          MAGENTA='\033[1;35m'
-          WHITE='\033[1;37m'
-
-          BG_GREEN='\033[42;30m'
-          BG_RED='\033[41;37m'
-          BG_BLUE='\033[44;37m'
-          BG_CYAN='\033[46;30m'
-          BG_YELLOW='\033[43;30m'
-
-          # ==================================================
-          # TERMINAL DISPLAY FUNCTIONS
-          # ==================================================
-
-          line() {
-            printf "${CYAN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}\n"
-          }
-
-          header() {
-            echo ""
-            line
-            printf "${BG_BLUE}${BOLD}  %-64s  ${RESET}\n" "$1"
-            line
-          }
-
-          success() {
-            printf "${GREEN}✔ %s${RESET}\n" "$1"
-          }
-
-          failure() {
-            printf "${RED}✖ %s${RESET}\n" "$1"
-          }
-
-          info() {
-            printf "${CYAN}ℹ %s${RESET}\n" "$1"
-          }
-
-          warning() {
-            printf "${YELLOW}⚠ %s${RESET}\n" "$1"
-          }
-
-          # ==================================================
-          # VALIDATE SESSION DURATION
-          # ==================================================
+          # ================================================
+          # SESSION CONFIGURATION
+          # ================================================
 
           if ! [[ "$DURATION_MINUTES" =~ ^[0-9]+$ ]] ||
              (( DURATION_MINUTES < 1 || DURATION_MINUTES > 360 )); then
-
             echo "ERROR: Duration must be between 1 and 360 minutes."
             exit 1
-
           fi
 
           INTERVAL=300
-
           DURATION=$((DURATION_MINUTES * 60))
-
           START=$(date +%s)
-
           DEADLINE=$((START + DURATION))
-
           ROUND=0
 
-          SUCCESS=0
-          FAILED=0
-
-          declare -a PIDS=()
-          declare -a STATUSES=()
-          declare -a HTTP_CODES=()
-          declare -a RESPONSE_TIMES=()
-          declare -a CHECK_TIMES=()
-
           SERVICES=(
-            "AUTH SERVICE"
-            "PRODUCT SERVICE"
-            "CART / ORDER SERVICE"
-            "ML EVENTS SERVICE"
-            "ML RECOMMENDATIONS SERVICE"
-            "ASSISTANT SERVICE"
+            "AUTH"
+            "PRODUCT"
+            "CART / ORDER"
+            "ML EVENTS"
+            "ML RECOMMENDATIONS"
+            "ASSISTANT"
           )
 
           URLS=(
@@ -142,147 +66,34 @@ jobs:
             "https://assistant-service-g24j.onrender.com/"
           )
 
-          # ==================================================
-          # CLEANUP AND MANUAL CANCELLATION
-          # ==================================================
+          SUCCESS=0
+          FAILED=0
 
-          cleanup() {
+          echo "================================================"
+          echo "ANGULAR E-COMMERCE LIVE BACKEND CONTROLLER"
+          echo "================================================"
 
-            echo ""
-            warning "CANCELLATION REQUEST RECEIVED"
+          echo "ACTIVATED BY: ${{ github.actor }}"
+          echo "RUN ID: ${{ github.run_id }}"
+          echo "SESSION DURATION: $DURATION_MINUTES MINUTES"
+          echo "WAKE-UP INTERVAL: EVERY 5 MINUTES"
+          echo "AUTOMATIC SHUTDOWN: ENABLED"
+          echo "MANUAL CANCELLATION: ENABLED"
 
-            for PID in "${PIDS[@]}"; do
-
-              if kill -0 "$PID" 2>/dev/null; then
-
-                kill "$PID" 2>/dev/null || true
-
-              fi
-
-            done
-
-            echo ""
-            failure "ALL ACTIVE BACKGROUND REQUESTS TERMINATED"
-
-          }
-
-          handle_cancel() {
-
-            cleanup
-            exit 130
-
-          }
-
-          trap handle_cancel INT TERM
-
-
-          # ==================================================
-          # MAIN CONTROL CENTER
-          # ==================================================
-
-          clear
-
-          header "ANGULAR E-COMMERCE BACKEND CONTROL CENTER"
-
-          printf "${MAGENTA}${BOLD} ACTIVATED BY       :${RESET} ${{ github.actor }}\n"
-
-          printf "${MAGENTA}${BOLD} WORKFLOW RUN ID    :${RESET} ${{ github.run_id }}\n"
-
-          printf "${MAGENTA}${BOLD} SESSION DURATION  :${RESET} %s MINUTES\n" "$DURATION_MINUTES"
-
-          printf "${MAGENTA}${BOLD} REQUEST INTERVAL  :${RESET} EVERY 5 MINUTES\n"
-
-          printf "${GREEN}${BOLD} AUTO SHUTDOWN     : ENABLED${RESET}\n"
-
-          printf "${GREEN}${BOLD} MANUAL STOP       : GITHUB CANCEL BUTTON${RESET}\n"
+          echo "STARTED AT IST:"
+          TZ=Asia/Kolkata date
 
           echo ""
-
-          info "SESSION STARTED: $(TZ=Asia/Kolkata date '+%d-%m-%Y %I:%M:%S %p IST')"
-
-          info "EXPECTED SHUTDOWN: $(TZ=Asia/Kolkata date -d "@$DEADLINE" '+%d-%m-%Y %I:%M:%S %p IST')"
-
-          header "REGISTERED BACKEND SERVICES"
-
-          printf "${WHITE} %-5s %-37s %-15s${RESET}\n" "NO." "BACKEND" "MONITOR"
-
-          line
-
-          for i in "${!SERVICES[@]}"; do
-
-            printf " %-5s %-37s ${GREEN}%-15s${RESET}\n" \
-              "$((i + 1))" "${SERVICES[$i]}" "READY"
-
-          done
-
-          line
+          echo "SESSION COUNTDOWN STARTED."
 
 
-          # ==================================================
-          # SIX BACKEND INDIVIDUAL STATUS TABLES
-          # ==================================================
-
-          show_backend_table() {
-
-            local INDEX=$1
-
-            local NAME="${SERVICES[$INDEX]}"
-            local STATUS="${STATUSES[$INDEX]}"
-            local HTTP="${HTTP_CODES[$INDEX]}"
-            local RESPONSE="${RESPONSE_TIMES[$INDEX]}"
-            local CHECK="${CHECK_TIMES[$INDEX]}"
-
-            echo ""
-
-            printf "${BG_CYAN}${BOLD}  BACKEND %s: %-49s ${RESET}\n" \
-              "$((INDEX + 1))" "$NAME"
-
-            line
-
-            printf "${CYAN}  ┌──────────────────────────────┬─────────────────────────────────┐${RESET}\n"
-
-            printf "${CYAN}  │${RESET} ${BOLD}%-28s${RESET} ${CYAN}│${RESET} %-31s ${CYAN}│${RESET}\n" \
-              "MONITORING METRIC" "LIVE RESULT"
-
-            printf "${CYAN}  ├──────────────────────────────┼─────────────────────────────────┤${RESET}\n"
-
-            if [[ "$STATUS" == "ONLINE" ]]; then
-
-              printf "${CYAN}  │${RESET} %-28s ${CYAN}│${RESET} ${BG_GREEN} %-29s ${RESET} ${CYAN}│${RESET}\n" \
-                "SERVICE STATUS" " ONLINE "
-
-            else
-
-              printf "${CYAN}  │${RESET} %-28s ${CYAN}│${RESET} ${BG_RED} %-29s ${RESET} ${CYAN}│${RESET}\n" \
-                "SERVICE STATUS" " FAILED "
-
-            fi
-
-            printf "${CYAN}  │${RESET} %-28s ${CYAN}│${RESET} %-31s ${CYAN}│${RESET}\n" \
-              "HTTP RESPONSE CODE" "$HTTP"
-
-            printf "${CYAN}  │${RESET} %-28s ${CYAN}│${RESET} %-31s ${CYAN}│${RESET}\n" \
-              "RESPONSE TIME" "$RESPONSE seconds"
-
-            printf "${CYAN}  │${RESET} %-28s ${CYAN}│${RESET} %-31s ${CYAN}│${RESET}\n" \
-              "LAST CHECKED (IST)" "$CHECK"
-
-            printf "${CYAN}  │${RESET} %-28s ${CYAN}│${RESET} %-31s ${CYAN}│${RESET}\n" \
-              "MONITORING ROUND" "$ROUND"
-
-            printf "${CYAN}  └──────────────────────────────┴─────────────────────────────────┘${RESET}\n"
-
-          }
-
-
-          # ==================================================
-          # MAIN KEEP-ALIVE EXECUTION
-          # ==================================================
+          # ================================================
+          # KEEP-ALIVE CONTROL LOOP
+          # ================================================
 
           while true; do
 
             NOW=$(date +%s)
-
             REMAINING=$((DEADLINE - NOW))
 
             if (( REMAINING <= 0 )); then
@@ -291,34 +102,21 @@ jobs:
 
             ROUND=$((ROUND + 1))
 
-            ROUND_START=$(date +%s)
-
-            NEXT_WAKEUP=$((ROUND_START + INTERVAL))
-
-            if (( NEXT_WAKEUP > DEADLINE )); then
-              NEXT_WAKEUP=$DEADLINE
-            fi
+            echo ""
+            echo "================================================"
+            echo "BACKEND WAKE-UP ROUND: $ROUND"
+            echo "TIME IST: $(TZ=Asia/Kolkata date)"
+            echo "================================================"
 
             PIDS=()
 
-            header "BACKEND EXECUTION ROUND: $ROUND"
-
-            info "CURRENT TIME: $(TZ=Asia/Kolkata date '+%I:%M:%S %p IST')"
-
-            info "SESSION REMAINING: $((REMAINING / 60)) MINUTES"
-
-            info "STARTING SIX BACKENDS SIMULTANEOUSLY"
-
             # ----------------------------------------------
-            # PARALLEL REQUEST EXECUTION
+            # START ALL SIX BACKENDS SIMULTANEOUSLY
             # ----------------------------------------------
 
             for i in "${!URLS[@]}"; do
 
-              RESULT_FILE="/tmp/backend_result_${i}"
-              ERROR_FILE="/tmp/backend_error_${i}"
-
-              rm -f "$RESULT_FILE" "$ERROR_FILE"
+              echo "STARTING ${SERVICES[$i]}..."
 
               curl \
                 --fail \
@@ -326,108 +124,56 @@ jobs:
                 --show-error \
                 --location \
                 --max-time 240 \
-                --output /dev/null \
-                --write-out '%{http_code}|%{time_total}' \
                 "${URLS[$i]}" \
-                > "$RESULT_FILE" \
-                2> "$ERROR_FILE" &
+                > /dev/null &
 
               PIDS[$i]=$!
 
             done
 
+
             # ----------------------------------------------
-            # COLLECT RESULTS
+            # WAIT FOR BACKEND RESPONSES
             # ----------------------------------------------
 
             for i in "${!PIDS[@]}"; do
 
-              EXIT_CODE=0
+              if wait "${PIDS[$i]}"; then
 
-              wait "${PIDS[$i]}" || EXIT_CODE=$?
-
-              CHECK_TIME=$(TZ=Asia/Kolkata date '+%I:%M:%S %p IST')
-
-              RESULT=$(cat "/tmp/backend_result_${i}" 2>/dev/null || true)
-
-              HTTP="N/A"
-              RESPONSE="N/A"
-
-              if [[ "$RESULT" == *"|"* ]]; then
-
-                HTTP="${RESULT%%|*}"
-                RESPONSE="${RESULT#*|}"
-
-              fi
-
-              if (( EXIT_CODE == 0 )); then
-
-                STATUS="ONLINE"
+                echo "${SERVICES[$i]}: ONLINE"
                 SUCCESS=$((SUCCESS + 1))
 
               else
 
-                STATUS="FAILED"
+                echo "${SERVICES[$i]}: FAILED"
                 FAILED=$((FAILED + 1))
 
               fi
 
-              STATUSES[$i]="$STATUS"
-              HTTP_CODES[$i]="$HTTP"
-              RESPONSE_TIMES[$i]="$RESPONSE"
-              CHECK_TIMES[$i]="$CHECK"
-
             done
 
 
-            # ==================================================
-            # DISPLAY SIX SEPARATE LIVE TABLES
-            # ==================================================
+            # ----------------------------------------------
+            # CALCULATE NEXT WAKE-UP
+            # ----------------------------------------------
 
-            header "INDIVIDUAL BACKEND MONITORING TABLES"
+            ROUND_START=$(date +%s)
+            NEXT_WAKEUP=$((ROUND_START + INTERVAL))
 
-            for i in "${!SERVICES[@]}"; do
-
-              show_backend_table "$i"
-
-            done
-
-
-            # ==================================================
-            # SYSTEM-WIDE SUMMARY TABLE
-            # ==================================================
-
-            header "COMPLETE BACKEND SYSTEM SUMMARY"
-
-            printf "${CYAN}  ┌─────┬─────────────────────────────┬────────────┬────────────┐${RESET}\n"
-
-            printf "${CYAN}  │${RESET} ${BOLD}%-3s${RESET} ${CYAN}│${RESET} ${BOLD}%-27s${RESET} ${CYAN}│${RESET} ${BOLD}%-10s${RESET} ${CYAN}│${RESET} ${BOLD}%-10s${RESET} ${CYAN}│${RESET}\n" \
-              "NO" "BACKEND" "STATUS" "HTTP CODE"
-
-            printf "${CYAN}  ├─────┼─────────────────────────────┼────────────┼────────────┤${RESET}\n"
-
-            for i in "${!SERVICES[@]}"; do
-
-              printf "${CYAN}  │${RESET} %-3s ${CYAN}│${RESET} %-27s ${CYAN}│${RESET} %-10s ${CYAN}│${RESET} %-10s ${CYAN}│${RESET}\n" \
-                "$((i + 1))" "${SERVICES[$i]}" "${STATUSES[$i]}" "${HTTP_CODES[$i]}"
-
-            done
-
-            printf "${CYAN}  └─────┴─────────────────────────────┴────────────┴────────────┘${RESET}\n"
+            echo ""
+            echo "ROUND $ROUND COMPLETED"
+            echo "NEXT WAKE-UP: APPROXIMATELY 5 MINUTES"
 
 
-            # ==================================================
+            # ==============================================
             # LIVE COUNTDOWN
-            # ==================================================
-
-            header "LIVE SESSION COUNTDOWN"
+            # ==============================================
 
             while true; do
 
               NOW=$(date +%s)
 
               SESSION_LEFT=$((DEADLINE - NOW))
-
               NEXT_LEFT=$((NEXT_WAKEUP - NOW))
 
               if (( SESSION_LEFT <= 0 )); then
@@ -438,33 +184,32 @@ jobs:
                 break
               fi
 
+              if (( SESSION_LEFT < NEXT_LEFT )); then
+                WAIT_TIME=$SESSION_LEFT
+              else
+                WAIT_TIME=$NEXT_LEFT
+              fi
+
+              if (( WAIT_TIME > 30 )); then
+                WAIT_TIME=30
+              fi
+
               MINUTES=$((SESSION_LEFT / 60))
               SECONDS_LEFT=$((SESSION_LEFT % 60))
 
               NEXT_MINUTES=$((NEXT_LEFT / 60))
               NEXT_SECONDS=$((NEXT_LEFT % 60))
 
-              CURRENT_TIME=$(TZ=Asia/Kolkata date '+%I:%M:%S %p IST')
-
-              printf "\n${BG_YELLOW}${BOLD}  SESSION REMAINING: %02d MIN %02d SEC  ${RESET}\n" \
+              echo ""
+              echo "-----------------------------------------------"
+              printf "SESSION REMAINING: %02d:%02d\n" \
                 "$MINUTES" "$SECONDS_LEFT"
 
-              printf "${BG_BLUE}${BOLD}  NEXT BACKEND CHECK: %02d MIN %02d SEC  ${RESET}\n" \
+              printf "NEXT BACKEND WAKE-UP: %02d:%02d\n" \
                 "$NEXT_MINUTES" "$NEXT_SECONDS"
 
-              printf "${GREEN}  SYSTEM STATUS: RUNNING${RESET}\n"
-
-              printf "${DIM}  UPDATED AT: %s${RESET}\n" "$CURRENT_TIME"
-
-              WAIT_TIME=10
-
-              if (( SESSION_LEFT < WAIT_TIME )); then
-                WAIT_TIME=$SESSION_LEFT
-              fi
-
-              if (( NEXT_LEFT < WAIT_TIME )); then
-                WAIT_TIME=$NEXT_LEFT
-              fi
+              echo "SESSION STATUS: ACTIVE"
+              echo "-----------------------------------------------"
 
               sleep "$WAIT_TIME"
 
@@ -473,42 +218,26 @@ jobs:
           done
 
 
-          # ==================================================
-          # FINAL SHUTDOWN REPORT
-          # ==================================================
-
-          header "AUTOMATIC BACKEND SHUTDOWN"
-
-          printf "${BG_RED}${BOLD}  KEEP-ALIVE SESSION EXPIRED - STOPPED  ${RESET}\n"
+          # ================================================
+          # AUTOMATIC SHUTDOWN
+          # ================================================
 
           echo ""
+          echo "================================================"
+          echo "AUTOMATIC BACKEND KEEP-ALIVE SHUTDOWN"
+          echo "================================================"
 
-          printf "${GREEN}  SUCCESSFUL REQUESTS: %s${RESET}\n" "$SUCCESS"
+          echo "SESSION STATUS: STOPPED"
+          echo "SHUTDOWN REASON: TIME LIMIT REACHED"
 
-          printf "${RED}  FAILED REQUESTS: %s${RESET}\n" "$FAILED"
+          echo "TOTAL WAKE-UP ROUNDS: $ROUND"
+          echo "SUCCESSFUL REQUESTS: $SUCCESS"
+          echo "FAILED REQUESTS: $FAILED"
 
-          printf "${CYAN}  TOTAL MONITORING ROUNDS: %s${RESET}\n" "$ROUND"
+          echo "FINISHED AT IST:"
+          TZ=Asia/Kolkata date
 
           echo ""
-
-          info "SESSION STARTED: $(TZ=Asia/Kolkata date -d "@$START" '+%I:%M:%S %p IST')"
-
-          info "SESSION FINISHED: $(TZ=Asia/Kolkata date '+%I:%M:%S %p IST')"
-
-          echo ""
-
-          line
-
-          printf "${GREEN}${BOLD}  ALL BACKEND KEEP-ALIVE OPERATIONS FINISHED  ${RESET}\n"
-
-          line
-
-          if (( FAILED > 0 )); then
-
-            warning "SESSION FINISHED WITH BACKEND REQUEST FAILURES"
-
-            exit 1
-
-          fi
-
-          success "ALL BACKEND REQUESTS COMPLETED SUCCESSFULLY"
+          echo "ALL KEEP-ALIVE OPERATIONS HAVE ENDED."
+          echo "NO MORE AUTOMATIC REQUESTS WILL BE SENT."
+          echo "================================================"
