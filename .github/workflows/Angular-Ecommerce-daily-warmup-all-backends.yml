@@ -1,5 +1,5 @@
 
-name: 🚀 Angular-Ecommerce 👉🏻 Auth-Service, Product-Service, Cart-Service, ML-Events-Service, ML-Recommendations-Service and Assistant-Service ||| Hit Daily Warm Up All Backends
+name: 🚀 Angular-Ecommerce 👉🏻 Auth-Service, Product-Service, Cart-Service, ML-Events-Service, ML-Recommendations-Service, Assistant-Service and Feedback-Service ||| Hit Daily Warm Up All Backends
 
 # ============================================================
 # WORKFLOW TRIGGERS
@@ -42,7 +42,7 @@ jobs:
 
   warmup:
 
-    name: Warm Up All 6 Render Backend Services
+    name: Warm Up All 7 Render Backend Services
 
     # GitHub-hosted Ubuntu runner.
     runs-on: ubuntu-latest
@@ -53,7 +53,7 @@ jobs:
       # STEP 1: WAKE UP ALL BACKEND SERVICES
       # ======================================================
 
-      - name: Wake All 6 Backend Services
+      - name: Wake All 7 Backend Services
 
         shell: bash
 
@@ -80,14 +80,14 @@ jobs:
           echo "BRANCH: ${{ github.ref }}"
           echo "COMMIT: ${{ github.sha }}"
           echo "RUN ID: ${{ github.run_id }}"
-          echo "TOTAL BACKEND SERVICES: 6"
+          echo "TOTAL BACKEND SERVICES: 7"
           echo ""
 
           # --------------------------------------------------
-          # STEP 1A: START ALL SIX SERVICES SIMULTANEOUSLY
+          # STEP 1A: START ALL SEVEN SERVICES SIMULTANEOUSLY
           # --------------------------------------------------
           # Each curl request runs in the background using &.
-          # This allows all six Render services to start waking
+          # This allows all seven Render services to start waking
           # up at the same time instead of waiting sequentially.
           #
           # --fail          : Treat HTTP errors as failures.
@@ -104,51 +104,61 @@ jobs:
           echo ""
 
           # 1. AUTH SERVICE
-          echo "[1/6] Starting Auth-Service..."
+          echo "[1/7] Starting Auth-Service..."
 
           curl --fail --silent --show-error --location --max-time 900 \
+            --retry 2 --retry-delay 5 --retry-all-errors --retry-max-time 60 \
+            --write-out 'HTTP_STATUS:%{http_code}\n' --output /dev/null \
             https://backend-auth-service-ks6f.onrender.com \
-            > /dev/null 2>&1 &
+            > /tmp/auth-http-status.log 2> /tmp/auth-curl-error.log &
 
           PID1=$!
 
 
           # 2. PRODUCT SERVICE
-          echo "[2/6] Starting Product-Service..."
+          echo "[2/7] Starting Product-Service..."
 
           curl --fail --silent --show-error --location --max-time 900 \
+            --retry 2 --retry-delay 5 --retry-all-errors --retry-max-time 60 \
+            --write-out 'HTTP_STATUS:%{http_code}\n' --output /dev/null \
             https://backend-product-service-ncl2.onrender.com \
-            > /dev/null 2>&1 &
+            > /tmp/product-http-status.log 2> /tmp/product-curl-error.log &
 
           PID2=$!
 
 
           # 3. CART / ORDER SERVICE
-          echo "[3/6] Starting Cart / Order-Service..."
+          echo "[3/7] Starting Cart / Order-Service..."
 
           curl --fail --silent --show-error --location --max-time 900 \
+            --retry 2 --retry-delay 5 --retry-all-errors --retry-max-time 60 \
+            --write-out 'HTTP_STATUS:%{http_code}\n' --output /dev/null \
             https://backend-cart-order-service-q6qh.onrender.com \
-            > /dev/null 2>&1 &
+            > /tmp/cart-order-http-status.log 2> /tmp/cart-order-curl-error.log &
 
           PID3=$!
 
 
           # 4. ML EVENTS SERVICE
-          echo "[4/6] Starting ML-Events-Service..."
+          echo "[4/7] Starting ML-Events-Service..."
 
           curl --fail --silent --show-error --location --max-time 900 \
+            --retry 2 --retry-delay 5 --retry-all-errors --retry-max-time 60 \
+            --write-out 'HTTP_STATUS:%{http_code}\n' --output /dev/null \
             https://backend-ml-events-service-ba9v.onrender.com \
-            > /dev/null 2>&1 &
+            > /tmp/ml-events-http-status.log 2> /tmp/ml-events-curl-error.log &
 
           PID4=$!
 
 
           # 5. ML RECOMMENDATION SERVICE
-          echo "[5/6] Starting ML-Recommendations-Service..."
+          echo "[5/7] Starting ML-Recommendations-Service..."
 
           curl --fail --silent --show-error --location --max-time 900 \
+            --retry 2 --retry-delay 5 --retry-all-errors --retry-max-time 60 \
+            --write-out 'HTTP_STATUS:%{http_code}\n' --output /dev/null \
             https://backend-ml-recommendation-service-huu6.onrender.com \
-            > /dev/null 2>&1 &
+            > /tmp/ml-recommendations-http-status.log 2> /tmp/ml-recommendations-curl-error.log &
 
           PID5=$!
 
@@ -161,13 +171,27 @@ jobs:
           # }
           # --------------------------------------------------
 
-          echo "[6/6] Starting Assistant-Service..."
+          echo "[6/7] Starting Assistant-Service..."
 
           curl --fail --silent --show-error --location --max-time 900 \
+            --retry 2 --retry-delay 5 --retry-all-errors --retry-max-time 60 \
+            --write-out 'HTTP_STATUS:%{http_code}\n' --output /dev/null \
             https://assistant-service-g24j.onrender.com/ \
-            > /dev/null 2>&1 &
+            > /tmp/assistant-http-status.log 2> /tmp/assistant-curl-error.log &
 
           PID6=$!
+
+
+          # 7. FEEDBACK SERVICE
+          echo "[7/7] Starting Feedback-Service..."
+
+          curl --fail --silent --show-error --location --max-time 900 \
+            --retry 2 --retry-delay 5 --retry-all-errors --retry-max-time 60 \
+            --write-out 'HTTP_STATUS:%{http_code}\n' --output /dev/null \
+            https://backend-feedback-service-gnfv.onrender.com/ \
+            > /tmp/feedback-http-status.log 2> /tmp/feedback-curl-error.log &
+
+          PID7=$!
 
 
           # ==================================================
@@ -185,7 +209,7 @@ jobs:
           echo "WAITING FOR ALL BACKEND SERVICES"
           echo "================================================"
 
-          echo "All six services have received wake-up requests."
+          echo "All seven services have received wake-up requests."
           echo "Waiting for backend HTTP responses..."
           echo ""
 
@@ -199,12 +223,13 @@ jobs:
 
           if wait "$PID1"; then
 
-            echo "AUTH SERVICE: UP"
+            echo "AUTH SERVICE: UP ($(cat /tmp/auth-http-status.log))"
             SUCCESS=$((SUCCESS + 1))
 
           else
 
-            echo "AUTH SERVICE: FAILED"
+            echo "AUTH SERVICE: FAILED ($(cat /tmp/auth-http-status.log 2>/dev/null || echo 'no HTTP response'))"
+            echo "CURL ERROR: $(cat /tmp/auth-curl-error.log 2>/dev/null || echo 'no curl details captured')"
             FAILED=$((FAILED + 1))
 
           fi
@@ -216,12 +241,13 @@ jobs:
 
           if wait "$PID2"; then
 
-            echo "PRODUCT SERVICE: UP"
+            echo "PRODUCT SERVICE: UP ($(cat /tmp/product-http-status.log))"
             SUCCESS=$((SUCCESS + 1))
 
           else
 
-            echo "PRODUCT SERVICE: FAILED"
+            echo "PRODUCT SERVICE: FAILED ($(cat /tmp/product-http-status.log 2>/dev/null || echo 'no HTTP response'))"
+            echo "CURL ERROR: $(cat /tmp/product-curl-error.log 2>/dev/null || echo 'no curl details captured')"
             FAILED=$((FAILED + 1))
 
           fi
@@ -233,12 +259,13 @@ jobs:
 
           if wait "$PID3"; then
 
-            echo "CART / ORDER SERVICE: UP"
+            echo "CART / ORDER SERVICE: UP ($(cat /tmp/cart-order-http-status.log))"
             SUCCESS=$((SUCCESS + 1))
 
           else
 
-            echo "CART / ORDER SERVICE: FAILED"
+            echo "CART / ORDER SERVICE: FAILED ($(cat /tmp/cart-order-http-status.log 2>/dev/null || echo 'no HTTP response'))"
+            echo "CURL ERROR: $(cat /tmp/cart-order-curl-error.log 2>/dev/null || echo 'no curl details captured')"
             FAILED=$((FAILED + 1))
 
           fi
@@ -250,12 +277,13 @@ jobs:
 
           if wait "$PID4"; then
 
-            echo "ML EVENTS SERVICE: UP"
+            echo "ML EVENTS SERVICE: UP ($(cat /tmp/ml-events-http-status.log))"
             SUCCESS=$((SUCCESS + 1))
 
           else
 
-            echo "ML EVENTS SERVICE: FAILED"
+            echo "ML EVENTS SERVICE: FAILED ($(cat /tmp/ml-events-http-status.log 2>/dev/null || echo 'no HTTP response'))"
+            echo "CURL ERROR: $(cat /tmp/ml-events-curl-error.log 2>/dev/null || echo 'no curl details captured')"
             FAILED=$((FAILED + 1))
 
           fi
@@ -267,12 +295,13 @@ jobs:
 
           if wait "$PID5"; then
 
-            echo "ML RECOMMENDATION SERVICE: UP"
+            echo "ML RECOMMENDATION SERVICE: UP ($(cat /tmp/ml-recommendations-http-status.log))"
             SUCCESS=$((SUCCESS + 1))
 
           else
 
-            echo "ML RECOMMENDATION SERVICE: FAILED"
+            echo "ML RECOMMENDATION SERVICE: FAILED ($(cat /tmp/ml-recommendations-http-status.log 2>/dev/null || echo 'no HTTP response'))"
+            echo "CURL ERROR: $(cat /tmp/ml-recommendations-curl-error.log 2>/dev/null || echo 'no curl details captured')"
             FAILED=$((FAILED + 1))
 
           fi
@@ -284,12 +313,31 @@ jobs:
 
           if wait "$PID6"; then
 
-            echo "ASSISTANT SERVICE: UP"
+            echo "ASSISTANT SERVICE: UP ($(cat /tmp/assistant-http-status.log))"
             SUCCESS=$((SUCCESS + 1))
 
           else
 
-            echo "ASSISTANT SERVICE: FAILED"
+            echo "ASSISTANT SERVICE: FAILED ($(cat /tmp/assistant-http-status.log 2>/dev/null || echo 'no HTTP response'))"
+            echo "CURL ERROR: $(cat /tmp/assistant-curl-error.log 2>/dev/null || echo 'no curl details captured')"
+            FAILED=$((FAILED + 1))
+
+          fi
+
+
+          # --------------------------------------------------
+          # 2G. FEEDBACK SERVICE RESULT
+          # --------------------------------------------------
+
+          if wait "$PID7"; then
+
+            echo "FEEDBACK SERVICE: UP ($(cat /tmp/feedback-http-status.log))"
+            SUCCESS=$((SUCCESS + 1))
+
+          else
+
+            echo "FEEDBACK SERVICE: FAILED ($(cat /tmp/feedback-http-status.log 2>/dev/null || echo 'no HTTP response'))"
+            echo "CURL ERROR: $(cat /tmp/feedback-curl-error.log 2>/dev/null || echo 'no curl details captured')"
             FAILED=$((FAILED + 1))
 
           fi
@@ -305,9 +353,9 @@ jobs:
           echo "================================================"
 
           echo ""
-          echo "TOTAL SERVICES: 6"
-          echo "SERVICES UP: $SUCCESS / 6"
-          echo "SERVICES FAILED: $FAILED / 6"
+          echo "TOTAL SERVICES: 7"
+          echo "SERVICES UP: $SUCCESS / 7"
+          echo "SERVICES FAILED: $FAILED / 7"
 
           echo ""
 
@@ -319,13 +367,14 @@ jobs:
 
             echo "SYSTEM STATUS: ONLINE"
             echo ""
-            echo "ALL SIX BACKEND SERVICES ARE UP AND RUNNING."
+            echo "ALL SEVEN BACKEND SERVICES ARE UP AND RUNNING."
             echo "AUTH SERVICE: ONLINE"
             echo "PRODUCT SERVICE: ONLINE"
             echo "CART / ORDER SERVICE: ONLINE"
             echo "ML EVENTS SERVICE: ONLINE"
             echo "ML RECOMMENDATION SERVICE: ONLINE"
             echo "ASSISTANT SERVICE: ONLINE"
+            echo "FEEDBACK SERVICE: ONLINE"
             echo ""
             echo "ANGULAR E-COMMERCE BACKEND ECOSYSTEM"
             echo "READY TO ACCEPT TRAFFIC."
